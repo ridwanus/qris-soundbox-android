@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
  <uses-permission android:name="android.permission.WAKE_LOCK"/><uses-permission android:name="android.permission.VIBRATE"/>
- <application android:allowBackup="false" android:label="QRIS Soundbox Alpha" android:supportsRtl="true" android:theme="@style/Theme.QRISSoundbox">
+ <application android:allowBackup="false" android:label="QRIS Soundbox" android:supportsRtl="true" android:theme="@style/Theme.QRISSoundbox">
   <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   <service android:name=".PaymentNotificationService" android:label="QRIS Soundbox" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
  </application>
