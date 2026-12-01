@@ -1,0 +1,1 @@
+<resources><style name="Theme.QRISSoundbox" parent="Theme.MaterialComponents.DayNight.NoActionBar"><item name="colorPrimary">#126B45</item><item name="colorPrimaryVariant">#084C31</item><item name="colorSecondary">#F4B942</item><item name="android:statusBarColor">#084C31</item></style></resources>
