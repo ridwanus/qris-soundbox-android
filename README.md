@@ -1,0 +1,5 @@
+# QRIS Soundbox Alpha 0.1.0
+
+Native Kotlin/XML project, minSdk 24, targetSdk 34. Push to GitHub; Actions workflow `Build Android APK` builds a debug APK on every push to main or via manual dispatch. Download artifact `QRIS-Soundbox-Alpha-APK`.
+
+Alpha includes Notification Access shortcut, TTS smoke test, strict package whitelist (empty by default), notification debug logs, amount extraction, 10-second in-memory deduplication, and experimental TLV/CRC helper. Room history, QR display/scanning, full settings and transaction-to-TTS integration are not yet implemented. Do not use experimental static-to-dynamic conversion for real payments.
