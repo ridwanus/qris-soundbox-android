@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }, marginTop(12))
         qrCard.addView(qrContent)
         page.addView(qrCard, marginTop(10))
-        page.addView(label("Pastikan pembayaran sudah terkonfirmasi pada aplikasi merchant. Gambar QRIS saja bukan bukti pembayaran.", 12, "#8293A8), marginTop(12))
+        page.addView(label("Pastikan pembayaran sudah terkonfirmasi pada aplikasi merchant. Gambar QRIS saja bukan bukti pembayaran.", 12, "#8293A8"), marginTop(12))
     }
 
     private fun showLargeQr() {
@@ -195,7 +195,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(label("Semua aplikasi terpasang (${installed.size})", 14, "#1769D2", true), marginTop(18))
         installed.forEach { app -> addAppToggle(page, app, null) }
 
-        page.addView(label("Penting: pilih aplikasi merchant yang benar-benar mengirim notifikasi pembayaran. Aplikasi chat, email, dan notifikasi umum sebaiknya tetap nonaktif.", 12, "#8293A8), marginTop(18))
+        page.addView(label("Penting: pilih aplikasi merchant yang benar-benar mengirim notifikasi pembayaran. Aplikasi chat, email, dan notifikasi umum sebaiknya tetap nonaktif.", 12, "#8293A8"), marginTop(18))
     }
 
     private fun addAppToggle(parent: LinearLayout, app: SourceApp, tag: String?) {
