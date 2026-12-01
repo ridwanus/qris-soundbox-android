@@ -207,7 +207,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         textColumn.addView(label(app.label, 14, "#102B50", true))
-        textColumn.addView(label(app.packageName, 10, "#8293A8))
+        textColumn.addView(label(app.packageName, 10, "#8293A8"))
         if (tag != null) textColumn.addView(label(tag, 10, "#1769D2"))
         content.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
         val toggle = SwitchMaterial(this).apply {
