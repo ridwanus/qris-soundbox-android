@@ -7,3 +7,6 @@ Alpha includes Notification Access shortcut, TTS smoke test, strict package whit
 ## Tester notes
 
 This is an early technical alpha. First verify installation, app launch, Notification Access permission, and Indonesian text-to-speech. Payment notification recognition is not enabled until exact merchant package IDs are added to `MerchantConfig.kt`; test with non-production transactions only.
+
+
+V2.1 beta: QRIS-first home, merchant source app selection, detected notification source list. Build trigger after Kotlin compile fix.
