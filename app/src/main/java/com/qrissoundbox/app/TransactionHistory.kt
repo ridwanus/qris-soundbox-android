@@ -35,6 +35,11 @@ object TransactionHistory {
     }
 
     @Synchronized
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_RECORDS).apply()
+    }
+
+    @Synchronized
     fun all(context: Context): List<PaymentRecord> {
         val array = readArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, null))
         val result = mutableListOf<PaymentRecord>()
