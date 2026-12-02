@@ -1,7 +1,7 @@
 package com.qrissoundbox.app
 
 object AmountExtractor {
-    private val regex = Regex("""(?i)\\b(?:Rp\\.?|IDR)\\s*([0-9][0-9.,]*)""")
+    private val regex = Regex("""(?i)\b(?:Rp\.?|IDR)\s*([0-9][0-9.,]*)""")
 
     fun extract(text: String): Long? {
         val raw = regex.find(text)?.groupValues?.getOrNull(1) ?: return null
