@@ -1,15 +1,23 @@
 package com.qrissoundbox.app
 
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -20,8 +28,8 @@ import androidx.core.view.setPadding
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.switchmaterial.SwitchMaterial
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -29,6 +37,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var speechRate = 1.0f
     private lateinit var contentFrame: android.widget.FrameLayout
     private val prefs by lazy { getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE) }
+    private val worker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var activeTab = R.id.nav_home
+    private var settingsLoadToken = 0
 
     private val qrPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let {
@@ -45,20 +57,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         speechRate = prefs.getFloat("speech_rate", 1.0f)
         tts = TextToSpeech(this, this)
         findViewById<BottomNavigationView>(R.id.bottomNavigation).setOnItemSelectedListener { item ->
-            showTab(item.itemId); true
+            showTab(item.itemId)
+            true
         }
         showTab(R.id.nav_home)
     }
 
     override fun onResume() {
         super.onResume()
-        if (::contentFrame.isInitialized &&
-            findViewById<BottomNavigationView>(R.id.bottomNavigation).selectedItemId == R.id.nav_settings) {
-            showTab(R.id.nav_settings)
-        }
+        if (::contentFrame.isInitialized && activeTab == R.id.nav_settings) showTab(R.id.nav_settings)
     }
 
     private fun showTab(id: Int) {
+        activeTab = id
         contentFrame.removeAllViews()
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -81,8 +92,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val status = card()
         val statusBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16)) }
         statusBox.addView(label("SOUNDBOX", 11, "#B6D0EF", true))
-        val granted = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-            ?.contains(packageName) == true
+        val granted = hasNotificationAccess()
         statusBox.addView(label(if (granted) "● Pemantauan notifikasi aktif" else "○ Atur izin di Pengaturan", 16, "#FFFFFF", true))
         statusBox.addView(label("Sumber merchant terpilih: ${MerchantConfig.allowedPackages(this).size}", 12, "#D8E6F7"))
         status.addView(statusBox)
@@ -99,14 +109,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val image = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(260), dp(260))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            val saved = prefs.getString("qris_image_uri", null)
-            if (saved != null) try { setImageURI(Uri.parse(saved)) } catch (_: Exception) {}
-            if (drawable == null) setImageResource(android.R.drawable.ic_menu_gallery)
+            setImageResource(android.R.drawable.ic_menu_gallery)
             contentDescription = "QRIS pembayaran"
             setOnClickListener { showLargeQr() }
         }
         qrContent.addView(image)
-        val hasQr = prefs.getString("qris_image_uri", null) != null
+        val saved = prefs.getString("qris_image_uri", null)
+        val hasQr = !saved.isNullOrBlank()
+        if (hasQr) loadQrImage(image, Uri.parse(saved!!), dp(520))
         qrContent.addView(label(if (hasQr) "Ketuk QRIS untuk memperbesar" else "Belum ada QRIS. Tambahkan gambar terlebih dahulu.", 13, "#657991"))
         qrContent.addView(actionButton(if (hasQr) "Ganti gambar QRIS" else "Tambah gambar QRIS") {
             qrPicker.launch(arrayOf("image/*"))
@@ -116,16 +126,41 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(label("Pastikan pembayaran sudah terkonfirmasi pada aplikasi merchant. Gambar QRIS saja bukan bukti pembayaran.", 12, "#8293A8"), marginTop(12))
     }
 
+    private fun loadQrImage(target: ImageView, uri: Uri, requestedSize: Int) {
+        target.setImageResource(android.R.drawable.ic_menu_gallery)
+        worker.execute {
+            val bitmap = try { decodeSampledBitmap(uri, requestedSize, requestedSize) } catch (_: Exception) { null }
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed && bitmap != null) target.setImageBitmap(bitmap)
+            }
+        }
+    }
+
+    private fun decodeSampledBitmap(uri: Uri, reqWidth: Int, reqHeight: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > reqWidth * 2 || bounds.outHeight / sample > reqHeight * 2) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.RGB_565 }
+        return contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
     private fun showLargeQr() {
-        val uri = prefs.getString("qris_image_uri", null)?.let(Uri::parse) ?: return
+        val saved = prefs.getString("qris_image_uri", null) ?: return
         val image = ImageView(this).apply {
-            setImageURI(uri)
             adjustViewBounds = true
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(12))
+            setImageResource(android.R.drawable.ic_menu_gallery)
         }
-        AlertDialog.Builder(this).setTitle("QRIS Pembayaran").setView(image)
-            .setPositiveButton("Tutup", null).show()
+        val dialog = AlertDialog.Builder(this).setTitle("QRIS Pembayaran").setView(image)
+            .setPositiveButton("Tutup", null).create()
+        dialog.show()
+        worker.execute {
+            val bitmap = try { decodeSampledBitmap(Uri.parse(saved), dp(1200), dp(1200)) } catch (_: Exception) { null }
+            mainHandler.post { if (!isFinishing && dialog.isShowing && bitmap != null) image.setImageBitmap(bitmap) }
+        }
     }
 
     private fun qrisPage(page: LinearLayout) {
@@ -138,25 +173,32 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }, marginTop(8))
     }
 
-    private data class SourceApp(val packageName: String, val label: String)
+    private data class SourceApp(val packageName: String, val label: String, val detected: Boolean)
 
     @Suppress("DEPRECATION")
-    private fun installedApps(): List<SourceApp> {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-            .mapNotNull { info ->
-                val activity = info.activityInfo ?: return@mapNotNull null
-                val pkg = activity.packageName
-                if (pkg == packageName) null
-                else SourceApp(pkg, activity.loadLabel(packageManager).toString())
-            }
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase(Locale.ROOT) }
+    private fun loadAppsInBackground(onLoaded: (List<SourceApp>) -> Unit) {
+        val detectedSnapshot = MerchantConfig.detectedPackages(this)
+        worker.execute {
+            val result = try {
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val installed = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                    .mapNotNull { info ->
+                        val activity = info.activityInfo ?: return@mapNotNull null
+                        val pkg = activity.packageName
+                        if (pkg == packageName) null
+                        else SourceApp(pkg, activity.loadLabel(packageManager).toString(), detectedSnapshot.contains(pkg))
+                    }
+                val detectedOnly = detectedSnapshot.filter { pkg -> installed.none { it.packageName == pkg } }
+                    .map { pkg ->
+                        val appName = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
+                        catch (_: Exception) { pkg }
+                        SourceApp(pkg, appName, true)
+                    }
+                (installed + detectedOnly).distinctBy { it.packageName }.sortedBy { it.label.lowercase(Locale.ROOT) }
+            } catch (_: Exception) { emptyList() }
+            mainHandler.post { if (!isFinishing && !isDestroyed) onLoaded(result) }
+        }
     }
-
-    private fun appLabel(pkg: String): String = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-    } catch (_: Exception) { pkg }
 
     private fun settingsPage(page: LinearLayout) {
         page.addView(label("Pengaturan", 23, "#102B50", true))
@@ -165,8 +207,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val permissionCard = card()
         val permissionBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16)) }
         permissionBox.addView(label("Akses notifikasi", 17, "#102B50", true))
-        val granted = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-            ?.contains(packageName) == true
+        val granted = hasNotificationAccess()
         permissionBox.addView(label(if (granted) "Aktif" else "Belum diaktifkan", 14, if (granted) "#16866E" else "#C17B22"))
         permissionBox.addView(actionButton("Buka pengaturan Notification Access") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -175,52 +216,65 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(permissionCard, marginTop(16))
 
         page.addView(label("Aplikasi sumber pembayaran", 18, "#102B50", true), marginTop(22))
-        page.addView(label("Pilih hanya aplikasi merchant. Notifikasi dari aplikasi yang tidak dipilih akan diabaikan.", 13, "#657991"))
+        page.addView(label("Pilih aplikasi merchant. Aplikasi yang tidak dipilih akan diabaikan.", 13, "#657991"))
+        val progress = ProgressBar(this)
+        page.addView(progress, marginTop(12))
+        val search = EditText(this).apply {
+            hint = "Cari aplikasi, misalnya GoPay Merchant"
+            singleLine = true
+        }
+        page.addView(search, marginTop(8))
+        val listView = ListView(this).apply {
+            choiceMode = ListView.CHOICE_MODE_NONE
+            dividerHeight = dp(1)
+        }
+        page.addView(listView, LinearLayout.LayoutParams(-1, dp(420)))
+        val status = label("Memuat daftar aplikasi di latar belakang…", 12, "#8293A8")
+        page.addView(status, marginTop(8))
 
-        val detected = MerchantConfig.detectedPackages(this)
-        val installed = installedApps()
-        val all = (installed + detected.map { SourceApp(it, appLabel(it)) })
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase(Locale.ROOT) }
+        var allApps: List<SourceApp> = emptyList()
+        var visibleApps: List<SourceApp> = emptyList()
+        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, mutableListOf())
+        listView.adapter = adapter
 
-        page.addView(label("Terdeteksi dari notifikasi (${detected.size})", 14, "#1769D2", true), marginTop(14))
-        if (detected.isEmpty()) {
-            page.addView(label("Belum ada aplikasi yang mengirim notifikasi sejak izin diberikan. Aplikasi akan muncul di sini setelah ada notifikasi masuk.", 12, "#8293A8"), marginTop(6))
-        } else {
-            detected.sortedBy { appLabel(it).lowercase(Locale.ROOT) }.forEach { pkg ->
-                addAppToggle(page, SourceApp(pkg, appLabel(pkg)), "Terdeteksi")
+        fun refreshList(query: String = "") {
+            val selected = MerchantConfig.allowedPackages(this)
+            visibleApps = allApps.filter {
+                query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true)
             }
+            adapter.clear()
+            visibleApps.forEach { app ->
+                val state = if (selected.contains(app.packageName)) "AKTIF" else "NONAKTIF"
+                val source = if (app.detected) " • Terdeteksi" else ""
+                adapter.add("${app.label}  •  $state$source\n${app.packageName}")
+            }
+            adapter.notifyDataSetChanged()
+            status.text = "Menampilkan ${visibleApps.size} aplikasi. Ketuk aplikasi untuk mengubah ON/OFF."
         }
 
-        page.addView(label("Semua aplikasi terpasang (${installed.size})", 14, "#1769D2", true), marginTop(18))
-        installed.forEach { app -> addAppToggle(page, app, null) }
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val app = visibleApps.getOrNull(position) ?: return@setOnItemClickListener
+            val enabled = !MerchantConfig.allowedPackages(this).contains(app.packageName)
+            MerchantConfig.setAllowed(this, app.packageName, enabled)
+            refreshList(search.text.toString())
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshList(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
 
-        page.addView(label("Penting: pilih aplikasi merchant yang benar-benar mengirim notifikasi pembayaran. Aplikasi chat, email, dan notifikasi umum sebaiknya tetap nonaktif.", 12, "#8293A8"), marginTop(18))
+        val token = ++settingsLoadToken
+        loadAppsInBackground { apps ->
+            if (token != settingsLoadToken || activeTab != R.id.nav_settings) return@loadAppsInBackground
+            allApps = apps
+            progress.visibility = View.GONE
+            refreshList(search.text.toString())
+        }
     }
 
-    private fun addAppToggle(parent: LinearLayout, app: SourceApp, tag: String?) {
-        val row = card()
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12))
-        }
-        val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        textColumn.addView(label(app.label, 14, "#102B50", true))
-        textColumn.addView(label(app.packageName, 10, "#8293A8"))
-        if (tag != null) textColumn.addView(label(tag, 10, "#1769D2"))
-        content.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        val toggle = SwitchMaterial(this).apply {
-            isChecked = MerchantConfig.allowedPackages(this@MainActivity).contains(app.packageName)
-            setOnCheckedChangeListener { _, checked ->
-                MerchantConfig.setAllowed(this@MainActivity, app.packageName, checked)
-            }
-            contentDescription = "Izinkan notifikasi dari ${app.label}"
-        }
-        content.addView(toggle)
-        row.addView(content)
-        parent.addView(row, marginTop(7))
-    }
+    private fun hasNotificationAccess(): Boolean =
+        Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
 
     private fun historyPage(page: LinearLayout) {
         page.addView(label("Riwayat transaksi", 23, "#102B50", true))
@@ -300,6 +354,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         tts?.stop()
         tts?.shutdown()
+        worker.shutdownNow()
         super.onDestroy()
     }
 }
