@@ -110,7 +110,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(label("Akses cepat", 18, "#0D2D55", true), marginTop(20))
         val shortcuts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         shortcuts.addView(shortcut("Riwayat", "◷") { showTab(R.id.nav_history) }, LinearLayout.LayoutParams(0, dp(86), 1f).apply { marginEnd = dp(5) })
-        shortcuts.addView(shortcut("Suara", "♫") { showTab(R.id.nav_sound) }, LinearLayout.LayoutParams(0, dp(86), 1f).apply { marginHorizontal = dp(5) })
+        shortcuts.addView(shortcut("Suara", "♫") { showTab(R.id.nav_sound) }, LinearLayout.LayoutParams(0, dp(86), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
         shortcuts.addView(shortcut("Pengaturan", "⚙") { showTab(R.id.nav_settings) }, LinearLayout.LayoutParams(0, dp(86), 1f).apply { marginStart = dp(5) })
         page.addView(shortcuts, marginTop(10))
         page.addView(label("QRIS pembayaran", 18, "#0D2D55", true), marginTop(20))
