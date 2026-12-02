@@ -7,14 +7,20 @@
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
-    <application android:allowBackup="false" android:label="QRIS Soundbox" android:supportsRtl="true" android:theme="@style/Theme.QRISSoundbox">
+    <application
+        android:allowBackup="false"
+        android:label="DIBAYAR"
+        android:icon="@drawable/ic_dibayar"
+        android:roundIcon="@drawable/ic_dibayar"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.QRISSoundbox">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name=".PaymentNotificationService" android:label="QRIS Soundbox"
+        <service android:name=".PaymentNotificationService" android:label="DIBAYAR"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
         </service>
