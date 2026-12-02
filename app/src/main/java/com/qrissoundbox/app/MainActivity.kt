@@ -31,6 +31,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
@@ -295,11 +297,43 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun historyPage(page: LinearLayout) {
         page.addView(label("Riwayat transaksi", 23, "#102B50", true))
-        val c = card()
-        val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20)); gravity = Gravity.CENTER }
-        inner.addView(label("Belum ada transaksi", 18, "#102B50", true))
-        inner.addView(label("Riwayat akan tersedia setelah integrasi notifikasi pembayaran dan penyimpanan transaksi selesai.", 13, "#657991"))
-        c.addView(inner); page.addView(c, marginTop(18))
+        val records = TransactionHistory.all(this)
+        if (records.isEmpty()) {
+            val c = card()
+            val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20)); gravity = Gravity.CENTER }
+            inner.addView(label("Belum ada transaksi", 18, "#102B50", true))
+            inner.addView(label("Transaksi dari aplikasi merchant yang dipilih akan muncul di sini setelah notifikasinya berhasil divalidasi.", 13, "#657991"))
+            c.addView(inner)
+            page.addView(c, marginTop(18))
+            return
+        }
+
+        val total = records.sumOf { it.amount }
+        page.addView(label("Jumlah transaksi: ${records.size} • Total: Rp ${String.format(Locale("id", "ID"), "%,d", total).replace(',', '.')}", 13, "#657991"), marginTop(6))
+        val formatter = SimpleDateFormat("dd MMM yyyy, HH:mm:ss", Locale("id", "ID"))
+        records.forEach { record ->
+            val c = card()
+            val inner = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14))
+            }
+            val amountText = "Rp " + String.format(Locale.US, "%,d", record.amount).replace(',', '.')
+            inner.addView(label(amountText, 20, "#16866E", true))
+            inner.addView(label("Sumber: ${record.packageName}", 12, "#102B50", true), marginTop(4))
+            inner.addView(label(formatter.format(Date(record.timestamp)), 11, "#8293A8"), marginTop(3))
+            c.addView(inner)
+            page.addView(c, marginTop(10))
+        }
+        page.addView(actionButton("Hapus riwayat") {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Hapus riwayat transaksi?")
+                .setMessage("Data riwayat yang tersimpan di perangkat akan dihapus.")
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Hapus") { _, _ ->
+                    TransactionHistory.clear(this)
+                    showTab(R.id.nav_history)
+                }.show()
+        }, marginTop(14))
     }
 
     private fun soundPage(page: LinearLayout) {
