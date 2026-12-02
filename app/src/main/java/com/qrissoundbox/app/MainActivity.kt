@@ -221,7 +221,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(progress, marginTop(12))
         val search = EditText(this).apply {
             hint = "Cari aplikasi, misalnya GoPay Merchant"
-            singleLine = true
+            setSingleLine(true)
         }
         page.addView(search, marginTop(8))
         val listView = ListView(this).apply {
