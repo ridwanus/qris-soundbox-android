@@ -1,14 +1,19 @@
 package com.qrissoundbox.app
 
 import android.app.Notification
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.speech.tts.TextToSpeech
 import android.util.Log
 import java.security.MessageDigest
 import java.util.LinkedHashMap
+import java.util.Locale
+import java.util.concurrent.Executors
 
-class PaymentNotificationService : NotificationListenerService() {
+class PaymentNotificationService : NotificationListenerService(), TextToSpeech.OnInitListener {
     companion object {
         private const val TAG = "QRIS_SOUNDBOX"
         private const val WINDOW = 10000L
@@ -16,18 +21,33 @@ class PaymentNotificationService : NotificationListenerService() {
     }
 
     private val seen = LinkedHashMap<String, Long>()
+    private val worker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
+
+    override fun onCreate() {
+        super.onCreate()
+        mainHandler.post { tts = TextToSpeech(applicationContext, this) }
+    }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        Log.i(TAG, "Listener connected")
+        Log.i(TAG, "Listener connected; payment notification engine ready")
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Keep notification parsing, persistence and deduplication off the UI thread.
         try {
-            // Catat aplikasi sumber untuk daftar "terdeteksi", tanpa menyimpan isi notifikasi.
-            MerchantConfig.recordDetected(this, sbn.packageName)
+            worker.execute { processNotification(sbn) }
+        } catch (ex: Exception) {
+            Log.e(TAG, "Unable to queue notification", ex)
+        }
+    }
 
-            // Hanya aplikasi yang secara eksplisit dipilih pengguna boleh diproses.
+    private fun processNotification(sbn: StatusBarNotification) {
+        try {
+            MerchantConfig.recordDetected(this, sbn.packageName)
             if (!MerchantConfig.allowedPackages(this).contains(sbn.packageName)) {
                 Log.d(TAG, "Package belum diizinkan: ${sbn.packageName}")
                 return
@@ -46,15 +66,84 @@ class PaymentNotificationService : NotificationListenerService() {
             val message = listOf(title, body, big, lines)
                 .filter { it.isNotBlank() }.distinct().joinToString(" ")
 
-            Log.d(TAG, "Selected source package=${sbn.packageName}")
-            if (!AmountExtractor.hasPaymentKeyword(message)) return
-            val amount = AmountExtractor.extract(message) ?: return
-            if (amount <= 0 || duplicate(sbn.packageName, title, message, amount)) return
+            Log.d(TAG, "Selected source package=${sbn.packageName}; title=$title")
+            if (!AmountExtractor.hasPaymentKeyword(message)) {
+                Log.d(TAG, "Ignored: payment keyword not found")
+                return
+            }
+            val amount = AmountExtractor.extract(message)
+            if (amount == null || amount <= 0) {
+                Log.w(TAG, "Payment keyword found but amount could not be parsed")
+                return
+            }
+            if (duplicate(sbn.packageName, title, message, amount)) {
+                Log.d(TAG, "Ignored duplicate payment notification")
+                return
+            }
 
-            // Integrasi TTS transaksi akan disambungkan pada tahap berikutnya.
+            val recordId = digest("${sbn.packageName}|$title|$message|$amount")
+            val record = PaymentRecord(recordId, sbn.packageName, amount, System.currentTimeMillis())
+            if (!TransactionHistory.add(this, record)) {
+                Log.d(TAG, "History duplicate; TTS skipped")
+                return
+            }
+
             Log.i(TAG, "PAYMENT DETECTED package=${sbn.packageName} amount=$amount")
+            announcePayment(amount)
         } catch (ex: Exception) {
             Log.e(TAG, "Notification processing error", ex)
+        }
+    }
+
+    private fun announcePayment(amount: Long) {
+        val speech = "Pembayaran diterima sebesar ${amount.toString().toLongOrNull()?.let { formatIndonesianNumber(it) } ?: amount} rupiah."
+        mainHandler.post {
+            val engine = tts
+            if (ttsReady && engine != null) {
+                engine.speak(speech, TextToSpeech.QUEUE_ADD, null, "payment-${System.currentTimeMillis()}")
+            } else {
+                Log.w(TAG, "TTS belum siap; transaksi tersimpan tetapi belum diumumkan")
+            }
+        }
+    }
+
+    private fun formatIndonesianNumber(value: Long): String {
+        val units = arrayOf("", "ribu", "juta", "miliar", "triliun")
+        if (value == 0L) return "nol"
+        if (value < 0L) return "minus ${formatIndonesianNumber(-value)}"
+        fun underThousand(n: Int): String {
+            val words = arrayOf("nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas")
+            return when {
+                n < 12 -> words[n]
+                n < 20 -> words[n - 10] + " belas"
+                n < 100 -> words[n / 10] + " puluh" + if (n % 10 != 0) " " + words[n % 10] else ""
+                n < 200 -> "seratus" + if (n % 100 != 0) " " + underThousand(n % 100) else ""
+                else -> words[n / 100] + " ratus" + if (n % 100 != 0) " " + underThousand(n % 100) else ""
+            }
+        }
+        var remaining = value
+        val parts = mutableListOf<String>()
+        var group = 0
+        while (remaining > 0 && group < units.size) {
+            val chunk = (remaining % 1000).toInt()
+            if (chunk > 0) {
+                val word = if (group == 1 && chunk == 1) "seribu" else underThousand(chunk) + if (group > 0) " " + units[group] else ""
+                parts.add(0, word)
+            }
+            remaining /= 1000
+            group++
+        }
+        return parts.joinToString(" ")
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts?.setLanguage(Locale("id", "ID"))
+            ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
+            tts?.setSpeechRate(getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE).getFloat("speech_rate", 1.0f))
+            Log.i(TAG, "TTS initialized ready=$ttsReady")
+        } else {
+            Log.e(TAG, "TTS initialization failed status=$status")
         }
     }
 
@@ -65,14 +154,26 @@ class PaymentNotificationService : NotificationListenerService() {
         while (iterator.hasNext()) {
             if (now - iterator.next().value > WINDOW) iterator.remove()
         }
-        val raw = "$pkg|$title|$message|$amount"
-        val key = MessageDigest.getInstance("SHA-256")
-            .digest(raw.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
+        val key = digest("$pkg|$title|$message|$amount")
         val old = seen[key]
         if (old != null && now - old <= WINDOW) return true
         seen[key] = now
         while (seen.size > MAX) seen.remove(seen.keys.first())
         return false
+    }
+
+    private fun digest(raw: String): String =
+        MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte) }
+
+    override fun onDestroy() {
+        worker.shutdownNow()
+        mainHandler.post {
+            tts?.stop()
+            tts?.shutdown()
+            tts = null
+            ttsReady = false
+        }
+        super.onDestroy()
     }
 }
