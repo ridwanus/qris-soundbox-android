@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.ImageView
@@ -28,6 +29,7 @@ import androidx.core.view.setPadding
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.switchmaterial.SwitchMaterial
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -234,29 +236,44 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         var allApps: List<SourceApp> = emptyList()
         var visibleApps: List<SourceApp> = emptyList()
-        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, mutableListOf())
+        val adapter = object : ArrayAdapter<SourceApp>(this, android.R.layout.simple_list_item_1, mutableListOf()) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val app = getItem(position) ?: return TextView(this@MainActivity)
+                val row = (convertView as? LinearLayout) ?: LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12))
+                    minimumHeight = dp(68)
+                    setBackgroundColor(android.graphics.Color.WHITE)
+                }
+                row.removeAllViews()
+                val details = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+                details.addView(label(app.label, 14, "#102B50", true))
+                details.addView(label(app.packageName, 10, "#657991"))
+                if (app.detected) details.addView(label("Pernah mengirim notifikasi", 10, "#1769D2"))
+                row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                val toggle = SwitchMaterial(this@MainActivity).apply {
+                    isChecked = MerchantConfig.allowedPackages(this@MainActivity).contains(app.packageName)
+                    contentDescription = "Izinkan notifikasi dari ${app.label}"
+                    setOnCheckedChangeListener { _, checked ->
+                        MerchantConfig.setAllowed(this@MainActivity, app.packageName, checked)
+                        status.text = "${app.label}: ${if (checked) "AKTIF" else "NONAKTIF"}"
+                    }
+                }
+                row.addView(toggle)
+                return row
+            }
+        }
         listView.adapter = adapter
 
         fun refreshList(query: String = "") {
-            val selected = MerchantConfig.allowedPackages(this)
             visibleApps = allApps.filter {
                 query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true)
             }
             adapter.clear()
-            visibleApps.forEach { app ->
-                val state = if (selected.contains(app.packageName)) "AKTIF" else "NONAKTIF"
-                val source = if (app.detected) " • Terdeteksi" else ""
-                adapter.add("${app.label}  •  $state$source\n${app.packageName}")
-            }
+            visibleApps.forEach { adapter.add(it) }
             adapter.notifyDataSetChanged()
-            status.text = "Menampilkan ${visibleApps.size} aplikasi. Ketuk aplikasi untuk mengubah ON/OFF."
-        }
-
-        listView.setOnItemClickListener { _, _, position, _ ->
-            val app = visibleApps.getOrNull(position) ?: return@setOnItemClickListener
-            val enabled = !MerchantConfig.allowedPackages(this).contains(app.packageName)
-            MerchantConfig.setAllowed(this, app.packageName, enabled)
-            refreshList(search.text.toString())
+            status.text = "Menampilkan ${visibleApps.size} aplikasi. Gunakan sakelar untuk mengubah ON/OFF."
         }
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
