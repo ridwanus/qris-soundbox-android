@@ -13,3 +13,5 @@ V2.1 beta: QRIS-first home, merchant source app selection, detected notification
 
 
 V2.1.1 beta ANR fix: app discovery and QR image decoding moved off the UI thread; merchant source list uses a searchable lazy ListView.
+
+Build note: corrected EditText single-line configuration for V2.1.1.
