@@ -165,7 +165,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun qrisPage(page: LinearLayout) {
-        page.addView(label("Kelola QRIS", 23, "#102B50", true))
+        page.setPadding(dp(16), dp(18), dp(16), dp(24))
+        page.addView(label("Kelola QRIS", 24, "#0D2D55", true))
         page.addView(label("Pilih gambar QRIS dari galeri. Gambar akan ditampilkan di halaman Home.", 14, "#657991"))
         page.addView(actionButton("Pilih gambar dari galeri") { qrPicker.launch(arrayOf("image/*")) }, marginTop(16))
         page.addView(actionButton("Hapus gambar QRIS") {
@@ -202,7 +203,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun settingsPage(page: LinearLayout) {
-        page.addView(label("Pengaturan", 23, "#102B50", true))
+        page.setPadding(dp(16), dp(18), dp(16), dp(24))
+        page.addView(label("Pengaturan", 24, "#0D2D55", true))
         page.addView(label("Atur izin dan pilih aplikasi yang boleh dipantau sebagai sumber pembayaran.", 14, "#657991"))
 
         val permissionCard = card()
@@ -409,7 +411,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun speakTest() {
         if (ttsReady) {
             tts?.setSpeechRate(speechRate)
-            tts?.speak("Tes suara QRIS Soundbox. Pembayaran diterima sebesar dua puluh lima ribu rupiah. Terima kasih.", TextToSpeech.QUEUE_FLUSH, null, "soundbox-test")
+            tts?.speak("Tes suara DIBAYAR. Pembayaran diterima sebesar dua puluh lima ribu rupiah. Terima kasih.", TextToSpeech.QUEUE_FLUSH, null, "soundbox-test")
         }
     }
 
@@ -418,6 +420,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val result = tts?.setLanguage(Locale("id", "ID"))
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
             tts?.setSpeechRate(speechRate)
+            tts?.setPitch(when(prefs.getString("voice_profile", "system")) { "warm" -> 1.12f; "firm" -> 0.90f; else -> 1.0f })
         }
     }
 
