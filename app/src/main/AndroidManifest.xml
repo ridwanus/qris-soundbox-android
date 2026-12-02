@@ -9,7 +9,7 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:label="DIBAYAR" android:description="Dengar Bunyi, Tahu Dibayar"
+        android:label="DIBAYAR"
         android:icon="@drawable/ic_dibayar"
         android:roundIcon="@drawable/ic_dibayar"
         android:supportsRtl="true"
