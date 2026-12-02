@@ -10,3 +10,6 @@ This is an early technical alpha. First verify installation, app launch, Notific
 
 
 V2.1 beta: QRIS-first home, merchant source app selection, detected notification source list. Build trigger after Kotlin compile fix.
+
+
+V2.1.1 beta ANR fix: app discovery and QR image decoding moved off the UI thread; merchant source list uses a searchable lazy ListView.
