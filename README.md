@@ -18,3 +18,6 @@ Build note: corrected EditText single-line configuration for V2.1.1.
 
 
 V2.2 beta: merchant app list now uses explicit dark text, white rows, and visible ON/OFF switches instead of theme-dependent default text rows.
+
+
+V2.3 Payment Engine beta: selected merchant notifications are filtered for payment context plus successful status, amounts are parsed, validated detections are stored locally (up to 200 records), and Android TextToSpeech announces the amount. History is device-local. Notification text is not stored. This is beta notification-based detection, not independent bank/payment verification; verify transactions in the official merchant app.
