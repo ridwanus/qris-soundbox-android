@@ -12,6 +12,7 @@ import java.security.MessageDigest
 import java.util.LinkedHashMap
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentLinkedQueue
 
 class PaymentNotificationService : NotificationListenerService(), TextToSpeech.OnInitListener {
     companion object {
@@ -25,6 +26,7 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
+    private val pendingSpeech = ConcurrentLinkedQueue<String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -102,7 +104,8 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
             if (ttsReady && engine != null) {
                 engine.speak(speech, TextToSpeech.QUEUE_ADD, null, "payment-${System.currentTimeMillis()}")
             } else {
-                Log.w(TAG, "TTS belum siap; transaksi tersimpan tetapi belum diumumkan")
+                pendingSpeech.offer(speech)
+                Log.w(TAG, "TTS belum siap; pengumuman masuk antrean")
             }
         }
     }
@@ -142,6 +145,12 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
             tts?.setSpeechRate(getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE).getFloat("speech_rate", 1.0f))
             Log.i(TAG, "TTS initialized ready=$ttsReady")
+            if (ttsReady) {
+                while (true) {
+                    val queued = pendingSpeech.poll() ?: break
+                    tts?.speak(queued, TextToSpeech.QUEUE_ADD, null, "payment-queued-${System.currentTimeMillis()}")
+                }
+            }
         } else {
             Log.e(TAG, "TTS initialization failed status=$status")
         }
