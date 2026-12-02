@@ -81,7 +81,7 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
                 return
             }
 
-            val recordId = digest("${sbn.packageName}|$title|$message|$amount")
+            val recordId = digest("${sbn.key}|${sbn.postTime}|${sbn.packageName}|$amount")
             val record = PaymentRecord(recordId, sbn.packageName, amount, System.currentTimeMillis())
             if (!TransactionHistory.add(this, record)) {
                 Log.d(TAG, "History duplicate; TTS skipped")
