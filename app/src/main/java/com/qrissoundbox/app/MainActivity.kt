@@ -39,6 +39,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var speechRate = 1.0f
+    private var speechVolume = 1.0f
+    private var speechPitch = 1.0f
     private lateinit var contentFrame: android.widget.FrameLayout
     private val prefs by lazy { getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -59,6 +61,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setContentView(R.layout.activity_main)
         contentFrame = findViewById(R.id.contentFrame)
         speechRate = prefs.getFloat("speech_rate", 1.0f)
+        speechVolume = prefs.getFloat("speech_volume", 1.0f)
+        speechPitch = prefs.getFloat("speech_pitch", 1.0f)
         tts = TextToSpeech(this, this)
         findViewById<BottomNavigationView>(R.id.bottomNavigation).setOnItemSelectedListener { item ->
             showTab(item.itemId)
@@ -116,13 +120,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(label("QRIS pembayaran", 18, "#0D2D55", true), marginTop(20))
         val qrCard = card().apply { radius = dp(22).toFloat() }
         val qrContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(16)) }
-        val image = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(dp(230), dp(230)); scaleType = ImageView.ScaleType.FIT_CENTER; setImageResource(android.R.drawable.ic_menu_gallery); contentDescription = "QRIS pembayaran"; setOnClickListener { showLargeQr() } }
+        val image = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(dp(285), dp(285)); scaleType = ImageView.ScaleType.FIT_CENTER; setImageResource(android.R.drawable.ic_menu_gallery); contentDescription = "QRIS pembayaran"; setOnClickListener { showLargeQr() } }
         qrContent.addView(image)
         val saved = prefs.getString("qris_image_uri", null)
         val hasQr = !saved.isNullOrBlank()
-        if (hasQr) loadQrImage(image, Uri.parse(saved!!), dp(460))
+        if (hasQr) loadQrImage(image, Uri.parse(saved!!), dp(570))
         qrContent.addView(label(if (hasQr) "Ketuk QRIS untuk memperbesar" else "Tambahkan gambar QRIS untuk ditampilkan di sini", 13, "#657991"))
-        qrContent.addView(actionButton(if (hasQr) "Ganti QRIS" else "Tambah QRIS") { qrPicker.launch(arrayOf("image/*")) }, marginTop(10))
         qrCard.addView(qrContent); page.addView(qrCard, marginTop(10))
         page.addView(label("Pastikan pembayaran terkonfirmasi di aplikasi merchant.", 11, "#8293A8"), marginTop(10))
     }
@@ -336,45 +339,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun soundPage(page: LinearLayout) {
         page.setPadding(dp(16), dp(18), dp(16), dp(24))
-        page.addView(label("Pilih Suara", 24, "#0D2D55", true))
-        page.addView(label("Atur karakter suara untuk pengumuman pembayaran.", 13, "#657991"), marginTop(4))
-        val selected = prefs.getString("voice_profile", "system")
-        val voices = listOf(Triple("system", "Suara Android", "Menggunakan voice engine perangkat"), Triple("warm", "Ramah", "Pitch lembut dan bersahabat"), Triple("firm", "Tegas", "Pitch lebih rendah dan jelas"))
+        page.addView(label("Sound Studio", 24, "#0D2D55", true))
+        page.addView(label("Pilih karakter suara dan atur pengumuman pembayaran.", 13, "#657991"), marginTop(4))
+        val selected = prefs.getString("voice_profile", "alya") ?: "alya"
+        val voices = listOf(Triple("alya", "Alya", "Hangat dan bersahabat"), Triple("bima", "Bima", "Tegas dan tenang"), Triple("ceria", "Ceria", "Ekspresif dan enerjik"))
         voices.forEach { (id, name, desc) ->
             val c = card().apply { radius = dp(18).toFloat(); strokeWidth = if (selected == id) dp(2) else dp(1); strokeColor = android.graphics.Color.parseColor(if (selected == id) "#2684E8" else "#E4ECF5") }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14)) }
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            info.addView(label(name, 15, "#0D2D55", true))
-            info.addView(label(desc, 11, "#657991"), marginTop(3))
+            info.addView(label(name, 16, "#0D2D55", true)); info.addView(label(desc, 11, "#657991"), marginTop(3))
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(actionButton(if (selected == id) "Dipilih" else "Pilih") {
-                prefs.edit().putString("voice_profile", id).apply()
-                tts?.setPitch(when(id) { "warm" -> 1.12f; "firm" -> 0.90f; else -> 1.0f })
-                showTab(R.id.nav_sound)
-            })
+            row.addView(actionButton(if (selected == id) "Dipilih" else "Pilih") { prefs.edit().putString("voice_profile", id).apply(); showTab(R.id.nav_sound) })
             c.addView(row); page.addView(c, marginTop(10))
         }
-        val settings = card().apply { radius = dp(20).toFloat() }
+        val controls = card()
         val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16)) }
-        inner.addView(label("Kecepatan bicara", 16, "#0D2D55", true))
-        val value = label(String.format(Locale.US, "%.1fx", speechRate), 13, "#1769D2", true)
-        inner.addView(value, marginTop(4))
-        inner.addView(SeekBar(this).apply {
-            max = 10; progress = ((speechRate - 0.5f) * 10).toInt().coerceIn(0, 10)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    speechRate = 0.5f + progress / 10f; value.text = String.format(Locale.US, "%.1fx", speechRate)
-                    tts?.setSpeechRate(speechRate); prefs.edit().putFloat("speech_rate", speechRate).apply()
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
-        })
-        inner.addView(actionButton("▶  Uji suara") { speakTest() }, marginTop(8))
-        settings.addView(inner); page.addView(settings, marginTop(16))
-        page.addView(label("Karakter suara saat ini mengatur pitch TTS Android. Sample rekaman hybrid akan ditambahkan pada tahap audio berikutnya.", 11, "#8293A8"), marginTop(10))
+        inner.addView(label("Volume", 15, "#0D2D55", true), marginTop(12))
+        val volumeValue = label(String.format(Locale.US, "%.0f%%", speechVolume * 100), 12, "#1769D2", true)
+        inner.addView(volumeValue)
+        inner.addView(SeekBar(this).apply { max = 10; progress = (speechVolume * 10).toInt(); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { speechVolume = progress / 10f; volumeValue.text = "${progress * 10}%"; prefs.edit().putFloat("speech_volume", speechVolume).apply() }; override fun onStartTrackingTouch(seekBar: SeekBar?) {}; override fun onStopTrackingTouch(seekBar: SeekBar?) {} }) })
+        inner.addView(label("Kecepatan bicara", 15, "#0D2D55", true), marginTop(12))
+        val rateValue = label(String.format(Locale.US, "%.1fx", speechRate), 12, "#1769D2", true)
+        inner.addView(rateValue)
+        inner.addView(SeekBar(this).apply { max = 10; progress = ((speechRate - 0.5f) * 10).toInt().coerceIn(0, 10); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { speechRate = 0.5f + progress / 10f; rateValue.text = String.format(Locale.US, "%.1fx", speechRate); tts?.setSpeechRate(speechRate); prefs.edit().putFloat("speech_rate", speechRate).apply() }; override fun onStartTrackingTouch(seekBar: SeekBar?) {}; override fun onStopTrackingTouch(seekBar: SeekBar?) {} }) })
+        inner.addView(label("Pitch", 15, "#0D2D55", true), marginTop(12))
+        val pitchValue = label(String.format(Locale.US, "%.1fx", speechPitch), 12, "#1769D2", true)
+        inner.addView(pitchValue)
+        inner.addView(SeekBar(this).apply { max = 12; progress = ((speechPitch - 0.7f) * 20).toInt().coerceIn(0, 12); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { speechPitch = 0.7f + progress / 20f; pitchValue.text = String.format(Locale.US, "%.1fx", speechPitch); tts?.setPitch(speechPitch); prefs.edit().putFloat("speech_pitch", speechPitch).apply() }; override fun onStartTrackingTouch(seekBar: SeekBar?) {}; override fun onStopTrackingTouch(seekBar: SeekBar?) {} }) })
+        inner.addView(actionButton("▶ Preview suara") { speakTest() }, marginTop(12))
+        controls.addView(inner); page.addView(controls, marginTop(16))
+        page.addView(label("Beta: profil suara memakai preset Android TTS. Suara AI orisinal khusus dan hybrid audio akan menyusul setelah aset audio siap.", 11, "#8293A8"), marginTop(10))
     }
-
     private fun shortcut(title: String, symbol: String, click: () -> Unit) = MaterialCardView(this).apply {
         radius = dp(18).toFloat(); cardElevation = dp(2).toFloat(); setCardBackgroundColor(android.graphics.Color.WHITE)
         val box = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(8)) }
@@ -411,8 +406,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun speakTest() {
         if (ttsReady) {
             tts?.setSpeechRate(speechRate)
-            tts?.speak("Tes suara DIBAYAR. Pembayaran diterima sebesar dua puluh lima ribu rupiah. Terima kasih.", TextToSpeech.QUEUE_FLUSH, null, "soundbox-test")
-        }
+            tts?.setPitch(speechPitch)
+            val params = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, speechVolume) }
+            tts?.speak("Tes suara DIBAYAR. Pembayaran diterima sebesar dua puluh lima ribu rupiah. Terima kasih.", TextToSpeech.QUEUE_FLUSH, params, "soundbox-test")
+        } else android.widget.Toast.makeText(this, "Mesin suara belum siap", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     override fun onInit(status: Int) {
