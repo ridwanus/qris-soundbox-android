@@ -62,7 +62,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         contentFrame = findViewById(R.id.contentFrame)
         speechRate = prefs.getFloat("speech_rate", 1.0f)
         speechVolume = prefs.getFloat("speech_volume", 1.0f)
-        speechPitch = prefs.getFloat("speech_pitch", 1.0f)
+        val profilePitch = when (prefs.getString("voice_profile", "alya")) { "bima" -> 0.92f; "ceria" -> 1.12f; else -> 1.02f }
+        speechPitch = prefs.getFloat("speech_pitch", profilePitch)
         tts = TextToSpeech(this, this)
         findViewById<BottomNavigationView>(R.id.bottomNavigation).setOnItemSelectedListener { item ->
             showTab(item.itemId)
@@ -362,7 +363,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             info.addView(label(name, 16, "#0D2D55", true)); info.addView(label(desc, 11, "#657991"), marginTop(3))
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(actionButton(if (selected == id) "Dipilih" else "Pilih") { prefs.edit().putString("voice_profile", id).apply(); showTab(R.id.nav_sound) })
+            row.addView(actionButton(if (selected == id) "Dipilih" else "Pilih") {
+                val profilePitch = when (id) { "bima" -> 0.92f; "ceria" -> 1.12f; else -> 1.02f }
+                speechPitch = profilePitch
+                prefs.edit().putString("voice_profile", id).putFloat("speech_pitch", profilePitch).apply()
+                tts?.setPitch(speechPitch)
+                showTab(R.id.nav_sound)
+            })
             c.addView(row); page.addView(c, marginTop(10))
         }
         val controls = card()
@@ -430,7 +437,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val result = tts?.setLanguage(Locale("id", "ID"))
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
             tts?.setSpeechRate(speechRate)
-            tts?.setPitch(when(prefs.getString("voice_profile", "system")) { "warm" -> 1.12f; "firm" -> 0.90f; else -> 1.0f })
+            tts?.setPitch(speechPitch)
         }
     }
 
