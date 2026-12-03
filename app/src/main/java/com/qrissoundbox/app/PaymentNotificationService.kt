@@ -106,7 +106,7 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
             val engine = tts
             if (ttsReady && engine != null) {
                 engine.setSpeechRate(prefs.getFloat("speech_rate", 1.0f))
-                engine.setPitch(prefs.getFloat("speech_pitch", 1.0f))
+                engine.setPitch(prefs.getFloat("speech_pitch", when (prefs.getString("voice_profile", "alya")) { "bima" -> 0.92f; "ceria" -> 1.12f; else -> 1.02f }))
                 val params = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, prefs.getFloat("speech_volume", 1.0f)) }
                 engine.speak(speech, TextToSpeech.QUEUE_ADD, params, "payment-${System.currentTimeMillis()}")
             } else {
@@ -151,7 +151,7 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
             val prefs = getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE)
             tts?.setSpeechRate(prefs.getFloat("speech_rate", 1.0f))
-            tts?.setPitch(prefs.getFloat("speech_pitch", 1.0f))
+            tts?.setPitch(prefs.getFloat("speech_pitch", when (prefs.getString("voice_profile", "alya")) { "bima" -> 0.92f; "ceria" -> 1.12f; else -> 1.02f }))
             Log.i(TAG, "TTS initialized ready=$ttsReady")
             if (ttsReady) {
                 while (true) {
