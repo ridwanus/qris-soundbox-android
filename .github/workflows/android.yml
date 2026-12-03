@@ -1,5 +1,5 @@
 name: Build DIBAYAR Android APK
-# Rebuild after V2.5 voice profile pitch tuning
+# Rebuild after V2.5.1 merchant fixes and stable signing validation
 on:
   push:
     branches: [ main, v2-premium-blue, v2.4-dibayar-rebrand, v2.5-sound-studio ]
