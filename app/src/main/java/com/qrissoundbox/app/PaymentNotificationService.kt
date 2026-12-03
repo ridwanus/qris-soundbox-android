@@ -98,11 +98,17 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
     }
 
     private fun announcePayment(amount: Long) {
-        val speech = "Pembayaran diterima sebesar ${amount.toString().toLongOrNull()?.let { formatIndonesianNumber(it) } ?: amount} rupiah."
+        val prefs = getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE)
+        val merchant = prefs.getString("merchant_display_name", "").orEmpty().trim()
+        val merchantPhrase = if (merchant.isBlank()) "" else "di $merchant, "
+        val speech = "Pembayaran $merchantPhrase diterima sebesar ${formatIndonesianNumber(amount)} rupiah."
         mainHandler.post {
             val engine = tts
             if (ttsReady && engine != null) {
-                engine.speak(speech, TextToSpeech.QUEUE_ADD, null, "payment-${System.currentTimeMillis()}")
+                engine.setSpeechRate(prefs.getFloat("speech_rate", 1.0f))
+                engine.setPitch(prefs.getFloat("speech_pitch", 1.0f))
+                val params = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, prefs.getFloat("speech_volume", 1.0f)) }
+                engine.speak(speech, TextToSpeech.QUEUE_ADD, params, "payment-${System.currentTimeMillis()}")
             } else {
                 pendingSpeech.offer(speech)
                 Log.w(TAG, "TTS belum siap; pengumuman masuk antrean")
@@ -143,7 +149,9 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("id", "ID"))
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
-            tts?.setSpeechRate(getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE).getFloat("speech_rate", 1.0f))
+            val prefs = getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE)
+            tts?.setSpeechRate(prefs.getFloat("speech_rate", 1.0f))
+            tts?.setPitch(prefs.getFloat("speech_pitch", 1.0f))
             Log.i(TAG, "TTS initialized ready=$ttsReady")
             if (ttsReady) {
                 while (true) {
