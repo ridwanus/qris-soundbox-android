@@ -26,6 +26,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Configure stable DIBAYAR signing key
+        env:
+          DIBAYAR_KEYSTORE_BASE64: ${{ secrets.DIBAYAR_KEYSTORE_BASE64 }}
+          DIBAYAR_KEYSTORE_PASSWORD: ${{ secrets.DIBAYAR_KEYSTORE_PASSWORD }}
+          DIBAYAR_KEY_ALIAS: ${{ secrets.DIBAYAR_KEY_ALIAS }}
+          DIBAYAR_KEY_PASSWORD: ${{ secrets.DIBAYAR_KEY_PASSWORD }}
+        run: |
+          test -n "$DIBAYAR_KEYSTORE_BASE64"
+          test -n "$DIBAYAR_KEYSTORE_PASSWORD"
+          test -n "$DIBAYAR_KEY_ALIAS"
+          test -n "$DIBAYAR_KEY_PASSWORD"
+          echo "$DIBAYAR_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dibayar-upload.jks"
+          echo "DIBAYAR_KEYSTORE_FILE=$RUNNER_TEMP/dibayar-upload.jks" >> "$GITHUB_ENV"
+          echo "DIBAYAR_KEYSTORE_PASSWORD=$DIBAYAR_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "DIBAYAR_KEY_ALIAS=$DIBAYAR_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "DIBAYAR_KEY_PASSWORD=$DIBAYAR_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
