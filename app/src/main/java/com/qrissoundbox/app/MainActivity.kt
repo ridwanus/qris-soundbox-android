@@ -210,6 +210,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(label("Pengaturan", 24, "#0D2D55", true))
         page.addView(label("Atur izin dan pilih aplikasi yang boleh dipantau sebagai sumber pembayaran.", 14, "#657991"))
 
+        val merchantCard = card()
+        val merchantBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16)) }
+        merchantBox.addView(label("Nama merchant", 17, "#102B50", true))
+        merchantBox.addView(label("Nama ini akan disebut dalam pengumuman pembayaran.", 12, "#657991"), marginTop(3))
+        val merchantInput = EditText(this).apply { hint = "Contoh: Ruby Snack"; setSingleLine(true); setText(prefs.getString("merchant_display_name", "")) }
+        merchantBox.addView(merchantInput, marginTop(8))
+        merchantBox.addView(actionButton("Simpan nama merchant") {
+            prefs.edit().putString("merchant_display_name", merchantInput.text.toString().trim()).apply()
+            android.widget.Toast.makeText(this, "Nama merchant disimpan", android.widget.Toast.LENGTH_SHORT).show()
+        }, marginTop(8))
+        merchantCard.addView(merchantBox)
+        page.addView(merchantCard, marginTop(14))
+
         val permissionCard = card()
         val permissionBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16)) }
         permissionBox.addView(label("Akses notifikasi", 17, "#102B50", true))
