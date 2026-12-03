@@ -100,7 +100,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val greeting = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18)) }
         greeting.addView(label("DIBAYAR", 25, "#FFFFFF", true))
         greeting.addView(label("SMART MERCHANT COMPANION", 10, "#DCEBFA", true))
-        greeting.addView(label("Halo, Merchant! 👋", 21, "#FFFFFF", true), marginTop(14))
+        val merchantName = prefs.getString("merchant_display_name", "").orEmpty().trim()
+        val greetingName = if (merchantName.isBlank()) "Merchant" else merchantName
+        greeting.addView(label("Halo, $greetingName! 👋", 21, "#FFFFFF", true), marginTop(14))
         greeting.addView(label("DIBAYAR siap mengumumkan pembayaran kamu.", 13, "#E6F1FF"))
         val hero = MaterialCardView(this).apply { radius = dp(24).toFloat(); cardElevation = dp(4).toFloat(); setCardBackgroundColor(android.graphics.Color.parseColor("#0D2D55")); addView(greeting) }
         page.addView(hero, marginTop(4))
@@ -215,11 +217,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val merchantBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16)) }
         merchantBox.addView(label("Nama merchant", 17, "#102B50", true))
         merchantBox.addView(label("Nama ini akan disebut dalam pengumuman pembayaran.", 12, "#657991"), marginTop(3))
-        val merchantInput = EditText(this).apply { hint = "Contoh: Ruby Snack"; setSingleLine(true); setText(prefs.getString("merchant_display_name", "")) }
+        val merchantInput = EditText(this).apply {
+            hint = "Contoh: Ruby Snack"
+            setSingleLine(true)
+            setText(prefs.getString("merchant_display_name", ""))
+            setTextColor(android.graphics.Color.parseColor("#102B50"))
+            setHintTextColor(android.graphics.Color.parseColor("#8293A8"))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#35C6D4"))
+            textSize = 16f
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        }
         merchantBox.addView(merchantInput, marginTop(8))
         merchantBox.addView(actionButton("Simpan nama merchant") {
-            prefs.edit().putString("merchant_display_name", merchantInput.text.toString().trim()).apply()
-            android.widget.Toast.makeText(this, "Nama merchant disimpan", android.widget.Toast.LENGTH_SHORT).show()
+            val name = merchantInput.text.toString().trim()
+            if (name.isBlank()) {
+                merchantInput.error = "Nama merchant tidak boleh kosong"
+                return@actionButton
+            }
+            prefs.edit().putString("merchant_display_name", name).apply()
+            merchantInput.clearFocus()
+            android.widget.Toast.makeText(this, "Nama merchant berhasil disimpan", android.widget.Toast.LENGTH_SHORT).show()
         }, marginTop(8))
         merchantCard.addView(merchantBox)
         page.addView(merchantCard, marginTop(14))
