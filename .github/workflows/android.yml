@@ -26,29 +26,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Verify stable signing secrets are configured
-        env:
-          DIBAYAR_KEYSTORE_BASE64: ${{ secrets.DIBAYAR_KEYSTORE_BASE64 }}
-          DIBAYAR_KEYSTORE_PASSWORD: ${{ secrets.DIBAYAR_KEYSTORE_PASSWORD }}
-          DIBAYAR_KEY_ALIAS: ${{ secrets.DIBAYAR_KEY_ALIAS }}
-          DIBAYAR_KEY_PASSWORD: ${{ secrets.DIBAYAR_KEY_PASSWORD }}
-        run: |
-          test -n "$DIBAYAR_KEYSTORE_BASE64" || (echo "Missing DIBAYAR_KEYSTORE_BASE64 secret" && exit 1)
-          test -n "$DIBAYAR_KEYSTORE_PASSWORD" || (echo "Missing DIBAYAR_KEYSTORE_PASSWORD secret" && exit 1)
-          test -n "$DIBAYAR_KEY_ALIAS" || (echo "Missing DIBAYAR_KEY_ALIAS secret" && exit 1)
-          test -n "$DIBAYAR_KEY_PASSWORD" || (echo "Missing DIBAYAR_KEY_PASSWORD secret" && exit 1)
-      - name: Configure stable DIBAYAR signing key
-        env:
-          DIBAYAR_KEYSTORE_BASE64: ${{ secrets.DIBAYAR_KEYSTORE_BASE64 }}
-          DIBAYAR_KEYSTORE_PASSWORD: ${{ secrets.DIBAYAR_KEYSTORE_PASSWORD }}
-          DIBAYAR_KEY_ALIAS: ${{ secrets.DIBAYAR_KEY_ALIAS }}
-          DIBAYAR_KEY_PASSWORD: ${{ secrets.DIBAYAR_KEY_PASSWORD }}
-        run: |
-          echo "$DIBAYAR_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dibayar-upload.jks"
-          echo "DIBAYAR_KEYSTORE_FILE=$RUNNER_TEMP/dibayar-upload.jks" >> "$GITHUB_ENV"
-          echo "DIBAYAR_KEYSTORE_PASSWORD=$DIBAYAR_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "DIBAYAR_KEY_ALIAS=$DIBAYAR_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "DIBAYAR_KEY_PASSWORD=$DIBAYAR_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
