@@ -26,11 +26,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Configure stable DIBAYAR signing key
+        if: ${{ secrets.DIBAYAR_KEYSTORE_BASE64 != '' }}
+        env:
+          DIBAYAR_KEYSTORE_BASE64: ${{ secrets.DIBAYAR_KEYSTORE_BASE64 }}
+          DIBAYAR_KEYSTORE_PASSWORD: ${{ secrets.DIBAYAR_KEYSTORE_PASSWORD }}
+          DIBAYAR_KEY_ALIAS: ${{ secrets.DIBAYAR_KEY_ALIAS }}
+          DIBAYAR_KEY_PASSWORD: ${{ secrets.DIBAYAR_KEY_PASSWORD }}
+        run: |
+          echo "$DIBAYAR_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dibayar-upload.jks"
+          echo "DIBAYAR_KEYSTORE_FILE=$RUNNER_TEMP/dibayar-upload.jks" >> "$GITHUB_ENV"
+          echo "DIBAYAR_KEYSTORE_PASSWORD=$DIBAYAR_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "DIBAYAR_KEY_ALIAS=$DIBAYAR_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "DIBAYAR_KEY_PASSWORD=$DIBAYAR_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: DIBAYAR-V2.5-Sound-Studio-APK
+          name: DIBAYAR-V2.5.1-Hotfix-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
