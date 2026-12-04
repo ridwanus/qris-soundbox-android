@@ -315,7 +315,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun refreshList(query: String = "") {
             visibleApps = allApps.filter {
                 query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true)
-            }
+            }.sortedWith(compareByDescending<SourceApp> { it.enabled }.thenBy { it.label.lowercase(Locale.ROOT) })
             adapter.clear()
             visibleApps.forEach { adapter.add(it) }
             adapter.notifyDataSetChanged()
