@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
  namespace = "com.qrissoundbox.app"
  compileSdk = 35
- defaultConfig { applicationId = "com.qrissoundbox.app"; minSdk = 24; targetSdk = 34; versionCode = 8; versionName = "0.5.1-beta" }
+ defaultConfig { applicationId = "com.qrissoundbox.app"; minSdk = 24; targetSdk = 34; versionCode = 9; versionName = "0.5.2-beta" }
  val dibayarKeystorePath = System.getenv("DIBAYAR_KEYSTORE_FILE")
  if (!dibayarKeystorePath.isNullOrBlank()) {
   signingConfigs.create("dibayarBeta") {
