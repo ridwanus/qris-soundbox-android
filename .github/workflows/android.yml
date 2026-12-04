@@ -1,5 +1,5 @@
 name: Build DIBAYAR Android APK
-# Build DIBAYAR V2.6 Hybrid Audio Engine
+# Build DIBAYAR V2.6 Hybrid Audio Engine alpha
 on:
   push:
     branches: [ main, v2-premium-blue, v2.4-dibayar-rebrand, v2.5-sound-studio, v2.6-audio-engine ]
