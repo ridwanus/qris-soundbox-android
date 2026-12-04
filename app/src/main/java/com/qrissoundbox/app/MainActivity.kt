@@ -302,7 +302,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     setOnCheckedChangeListener { _, checked ->
                         MerchantConfig.setAllowed(this@MainActivity, app.packageName, checked)
                         allApps = allApps.map { if (it.packageName == app.packageName) it.copy(enabled = checked) else it }
-                        refreshList(search.text.toString())
+                        mainHandler.post { if (!isFinishing && !isDestroyed && activeTab == R.id.nav_settings) showTab(R.id.nav_settings) }
                         status.text = "${app.label}: ${if (checked) "AKTIF — diprioritaskan di urutan teratas" else "NONAKTIF"}"
                     }
                 }
