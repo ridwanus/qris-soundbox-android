@@ -181,11 +181,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }, marginTop(8))
     }
 
-    private data class SourceApp(val packageName: String, val label: String, val detected: Boolean)
+    private data class SourceApp(val packageName: String, val label: String, val detected: Boolean, val enabled: Boolean)
 
     @Suppress("DEPRECATION")
     private fun loadAppsInBackground(onLoaded: (List<SourceApp>) -> Unit) {
         val detectedSnapshot = MerchantConfig.detectedPackages(this)
+        val allowedSnapshot = MerchantConfig.allowedPackages(this)
         worker.execute {
             val result = try {
                 val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -194,15 +195,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         val activity = info.activityInfo ?: return@mapNotNull null
                         val pkg = activity.packageName
                         if (pkg == packageName) null
-                        else SourceApp(pkg, activity.loadLabel(packageManager).toString(), detectedSnapshot.contains(pkg))
+                        else SourceApp(pkg, activity.loadLabel(packageManager).toString(), detectedSnapshot.contains(pkg), allowedSnapshot.contains(pkg))
                     }
                 val detectedOnly = detectedSnapshot.filter { pkg -> installed.none { it.packageName == pkg } }
                     .map { pkg ->
                         val appName = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
                         catch (_: Exception) { pkg }
-                        SourceApp(pkg, appName, true)
+                        SourceApp(pkg, appName, true, allowedSnapshot.contains(pkg))
                     }
-                (installed + detectedOnly).distinctBy { it.packageName }.sortedBy { it.label.lowercase(Locale.ROOT) }
+                (installed + detectedOnly).distinctBy { it.packageName }
+                    .sortedWith(compareByDescending<SourceApp> { it.enabled }.thenBy { it.label.lowercase(Locale.ROOT) })
             } catch (_: Exception) { emptyList() }
             mainHandler.post { if (!isFinishing && !isDestroyed) onLoaded(result) }
         }
@@ -260,6 +262,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val search = EditText(this).apply {
             hint = "Cari aplikasi, misalnya GoPay Merchant"
             setSingleLine(true)
+            setTextColor(android.graphics.Color.parseColor("#102B50"))
+            setHintTextColor(android.graphics.Color.parseColor("#8293A8"))
+            textSize = 15f
+            backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#35C6D4"))
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
         }
         page.addView(search, marginTop(8))
         val listView = ListView(this).apply {
@@ -289,11 +297,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (app.detected) details.addView(label("Pernah mengirim notifikasi", 10, "#1769D2"))
                 row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
                 val toggle = SwitchMaterial(this@MainActivity).apply {
-                    isChecked = MerchantConfig.allowedPackages(this@MainActivity).contains(app.packageName)
+                    isChecked = app.enabled
                     contentDescription = "Izinkan notifikasi dari ${app.label}"
                     setOnCheckedChangeListener { _, checked ->
                         MerchantConfig.setAllowed(this@MainActivity, app.packageName, checked)
-                        status.text = "${app.label}: ${if (checked) "AKTIF" else "NONAKTIF"}"
+                        allApps = allApps.map { if (it.packageName == app.packageName) it.copy(enabled = checked) else it }
+                        refreshList(search.text.toString())
+                        status.text = "${app.label}: ${if (checked) "AKTIF — diprioritaskan di urutan teratas" else "NONAKTIF"}"
                     }
                 }
                 row.addView(toggle)
@@ -374,7 +384,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         page.addView(label("Sound Studio", 24, "#0D2D55", true))
         page.addView(label("Pilih karakter suara dan atur pengumuman pembayaran.", 13, "#657991"), marginTop(4))
         val selected = prefs.getString("voice_profile", "alya") ?: "alya"
-        val voices = listOf(Triple("alya", "Alya", "Hangat dan bersahabat"), Triple("bima", "Bima", "Tegas dan tenang"), Triple("ceria", "Ceria", "Ekspresif dan enerjik"))
+        val voices = listOf(Triple("alya", "Alya", "Hangat · tempo lembut"), Triple("bima", "Bima", "Rendah · tempo tenang"), Triple("ceria", "Ceria", "Pitch tinggi · tempo energik"))
         voices.forEach { (id, name, desc) ->
             val c = card().apply { radius = dp(18).toFloat(); strokeWidth = if (selected == id) dp(2) else dp(1); strokeColor = android.graphics.Color.parseColor(if (selected == id) "#2684E8" else "#E4ECF5") }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14)) }
@@ -382,10 +392,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             info.addView(label(name, 16, "#0D2D55", true)); info.addView(label(desc, 11, "#657991"), marginTop(3))
             row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(actionButton(if (selected == id) "Dipilih" else "Pilih") {
-                val profilePitch = when (id) { "bima" -> 0.92f; "ceria" -> 1.12f; else -> 1.02f }
+                val profilePitch = when (id) { "bima" -> 0.82f; "ceria" -> 1.20f; else -> 1.08f }
+                val profileRate = when (id) { "bima" -> 0.90f; "ceria" -> 1.08f; else -> 0.98f }
                 speechPitch = profilePitch
-                prefs.edit().putString("voice_profile", id).putFloat("speech_pitch", profilePitch).apply()
+                speechRate = profileRate
+                prefs.edit().putString("voice_profile", id).putFloat("speech_pitch", profilePitch).putFloat("speech_rate", profileRate).apply()
                 tts?.setPitch(speechPitch)
+                tts?.setSpeechRate(speechRate)
                 showTab(R.id.nav_sound)
             })
             c.addView(row); page.addView(c, marginTop(10))
@@ -406,7 +419,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         inner.addView(SeekBar(this).apply { max = 12; progress = ((speechPitch - 0.7f) * 20).toInt().coerceIn(0, 12); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { speechPitch = 0.7f + progress / 20f; pitchValue.text = String.format(Locale.US, "%.1fx", speechPitch); tts?.setPitch(speechPitch); prefs.edit().putFloat("speech_pitch", speechPitch).apply() }; override fun onStartTrackingTouch(seekBar: SeekBar?) {}; override fun onStopTrackingTouch(seekBar: SeekBar?) {} }) })
         inner.addView(actionButton("▶ Preview suara") { speakTest() }, marginTop(12))
         controls.addView(inner); page.addView(controls, marginTop(16))
-        page.addView(label("Beta: profil suara memakai preset Android TTS. Suara AI orisinal khusus dan hybrid audio akan menyusul setelah aset audio siap.", 11, "#8293A8"), marginTop(10))
+        page.addView(label("Catatan beta: Alya, Bima, dan Ceria saat ini memakai preset pitch dan tempo pada mesin Android TTS, belum berupa karakter suara rekaman/AI yang berbeda. Suara orisinal memerlukan aset audio atau integrasi mesin suara khusus.", 11, "#8293A8"), marginTop(10))
     }
     private fun shortcut(title: String, symbol: String, click: () -> Unit) = MaterialCardView(this).apply {
         radius = dp(18).toFloat(); cardElevation = dp(2).toFloat(); setCardBackgroundColor(android.graphics.Color.WHITE)
