@@ -1,8 +1,8 @@
 name: Build DIBAYAR Android APK
-# Build DIBAYAR V2.5.2 after Kotlin refresh fix
+# Build DIBAYAR V2.6 Hybrid Audio Engine
 on:
   push:
-    branches: [ main, v2-premium-blue, v2.4-dibayar-rebrand, v2.5-sound-studio ]
+    branches: [ main, v2-premium-blue, v2.4-dibayar-rebrand, v2.5-sound-studio, v2.6-audio-engine ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,7 +46,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: DIBAYAR-V2.5.2-Sound-Improvements-APK
+          name: DIBAYAR-V2.6-Hybrid-Audio-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
