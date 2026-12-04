@@ -100,18 +100,21 @@ class PaymentNotificationService : NotificationListenerService(), TextToSpeech.O
     private fun announcePayment(amount: Long) {
         val prefs = getSharedPreferences("qris_soundbox_prefs", MODE_PRIVATE)
         val merchant = prefs.getString("merchant_display_name", "").orEmpty().trim()
-        val merchantPhrase = if (merchant.isBlank()) "" else "di $merchant, "
-        val speech = "Pembayaran $merchantPhrase diterima sebesar ${formatIndonesianNumber(amount)} rupiah."
+        val profile = prefs.getString("voice_profile", "alya") ?: "alya"
+        val rate = prefs.getFloat("speech_rate", 1.0f)
+        val pitch = prefs.getFloat("speech_pitch", when (profile) { "bima" -> 0.92f; "ceria" -> 1.12f; else -> 1.02f })
+        val volume = prefs.getFloat("speech_volume", 1.0f)
         mainHandler.post {
             val engine = tts
             if (ttsReady && engine != null) {
-                engine.setSpeechRate(prefs.getFloat("speech_rate", 1.0f))
-                engine.setPitch(prefs.getFloat("speech_pitch", when (prefs.getString("voice_profile", "alya")) { "bima" -> 0.92f; "ceria" -> 1.12f; else -> 1.02f }))
-                val params = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, prefs.getFloat("speech_volume", 1.0f)) }
-                engine.speak(speech, TextToSpeech.QUEUE_ADD, params, "payment-${System.currentTimeMillis()}")
+                HybridAudioEngine(this, engine).announce(
+                    profile, merchant, formatIndonesianNumber(amount),
+                    rate, pitch, volume, "payment-${System.currentTimeMillis()}"
+                )
             } else {
-                pendingSpeech.offer(speech)
-                Log.w(TAG, "TTS belum siap; pengumuman masuk antrean")
+                val merchantPart = if (merchant.isBlank()) "" else "di $merchant, "
+                pendingSpeech.offer("Pembayaran $merchantPart diterima sebesar ${formatIndonesianNumber(amount)} rupiah.")
+                Log.w(TAG, "Audio engine belum siap; pengumuman masuk antrean")
             }
         }
     }
