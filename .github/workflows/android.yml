@@ -1,5 +1,5 @@
 name: Build DIBAYAR Android APK
-# Build DIBAYAR V2.5.2 search, app-priority, and voice-preset improvements
+# Build DIBAYAR V2.5.2 after Kotlin refresh fix
 on:
   push:
     branches: [ main, v2-premium-blue, v2.4-dibayar-rebrand, v2.5-sound-studio ]
